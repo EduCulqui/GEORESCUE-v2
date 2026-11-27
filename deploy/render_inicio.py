@@ -82,9 +82,48 @@ def fijar_propietario() -> None:
     finally:
         db.close()
 
+def liberar_conexiones() -> None:
+    """Cierra otras conexiones del mismo usuario a esta base (sesiones colgadas)."""
+    import psycopg2
+
+    try:
+        con = psycopg2.connect(
+            host=os.environ["DB_HOST"],
+            port=os.environ.get("DB_PORT", "5432"),
+            dbname=os.environ["DB_NAME"],
+            user=os.environ["DB_USER"],
+            password=os.environ["DB_PASSWORD"],
+            connect_timeout=10,
+        )
+        con.autocommit = True
+        cur = con.cursor()
+        cur.execute(
+            """
+            SELECT pid, state, application_name, now() - state_change, left(query, 80)
+            FROM pg_stat_activity
+            WHERE datname = current_database()
+              AND usename = current_user
+              AND pid <> pg_backend_pid()
+            """
+        )
+        for fila in cur.fetchall():
+            print(f"[render] sesion previa: {fila}")
+        cur.execute(
+            """
+            SELECT pg_terminate_backend(pid)
+            FROM pg_stat_activity
+            WHERE datname = current_database()
+              AND usename = current_user
+              AND pid <> pg_backend_pid()
+            """
+        )
+        con.close()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[render] No se pudieron liberar conexiones: {exc}")
 
 def main() -> None:
     completar_entorno()
+    liberar_conexiones()
     if not preparar_base():
         print("[render] ATENCIÓN: la base no quedó lista. Revisa los mensajes anteriores.")
     else:

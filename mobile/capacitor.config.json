@@ -1,0 +1,6 @@
+{
+  "appId": "com.educulqui.georescue",
+  "appName": "GeoRescue",
+  "webDir": "../frontend",
+  "server": { "androidScheme": "https" }
+}
